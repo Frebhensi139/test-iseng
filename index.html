@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kerjakan</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js"></script>
+    <style>
+        body { background-color: #461a42; color: white; font-family: 'Inter', sans-serif; overflow-x: hidden; }
+        .quiz-card { background: white; color: #333; border-radius: 1.5rem; }
+        .option-btn { 
+            background: rgba(255,255,255,0.1); border: 2px solid rgba(255,255,255,0.2);
+            transition: all 0.2s; color: white;
+        }
+        .option-btn:hover { background: rgba(255,255,255,0.2); transform: translateY(-2px); }
+        .feedback-overlay { 
+            position: fixed; inset: 0; z-index: 100; display: none;
+            flex-direction: column; align-items: center; justify-content: center;
+            backdrop-filter: blur(10px);
+        }
+        .img-meme { max-width: 90%; max-height: 300px; object-fit: contain; border-radius: 1rem; margin-bottom: 1rem; }
+        .math-block { background: #f7fafc; padding: 1rem; border-radius: 0.75rem; margin: 1rem 0; color: #2d3748; }
+        .progress-bar { height: 8px; background: rgba(255,255,255,0.2); border-radius: 4px; overflow: hidden; }
+        .progress-fill { height: 100%; background: #00d2ff; transition: width 0.3s ease; }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+    <!-- Step 1: Login -->
+    <div id="auth-screen" class="w-full max-w-md text-center">
+        <h1 class="text-4xl font-black mb-8 italic">ISI KONTEN DAN SEGALA HAL YANG DIPAKAI HANYA UNTUK BERCANDA NAMUN ADA JUGA PELAJARANNYA</h1>
+        <div class="bg-white p-8 rounded-3xl shadow-2xl">
+            <input type="text" id="user-name" placeholder="Siapa namamu bray?" class="w-full p-4 rounded-xl border-2 border-gray-200 text-black mb-4 text-center font-bold outline-none focus:border-purple-500">
+            <button onclick="startQuiz()" class="w-full bg-[#8854d0] hover:bg-[#a55eea] text-white font-black py-4 rounded-xl transition-all shadow-lg">MASUK UJIAN</button>
+        </div>
+    </div>
+
+    <!-- Step 2: Quiz -->
+    <div id="quiz-screen" class="hidden w-full max-w-2xl">
+        <div class="mb-6">
+            <div class="flex justify-between items-center mb-2 text-sm font-bold">
+                <span id="player-name-display"></span>
+                <span id="question-counter">Soal 1 / 40</span>
+            </div>
+            <div class="progress-bar"><div id="progress-fill" class="progress-fill" style="width: 2.5%"></div></div>
+        </div>
+
+        <div id="question-box" class="text-center">
+            <h2 id="question-text" class="text-2xl font-bold mb-8 leading-tight"></h2>
+            <div id="options-grid" class="grid grid-cols-1 gap-4">
+                <!-- Tombol Opsi -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Step 3: Feedback (Quizizz Style) -->
+    <div id="feedback-screen" class="feedback-overlay">
+        <div id="feedback-status" class="text-4xl font-black mb-4 italic uppercase"></div>
+        <img id="feedback-img" class="img-meme" src="" alt="Meme">
+        <div class="bg-white text-black p-6 rounded-2xl max-w-lg w-full shadow-2xl">
+            <p class="font-bold text-sm text-gray-400 mb-1 uppercase">Ulasan Soal:</p>
+            <p id="feedback-review" class="text-sm leading-relaxed mb-6"></p>
+            <button onclick="nextQuestion()" class="w-full bg-purple-600 text-white font-black py-3 rounded-xl">LANJUT</button>
+        </div>
+    </div>
+
+    <!-- Step 4: Final Score -->
+    <div id="final-screen" class="hidden text-center">
+        <h1 class="text-5xl font-black mb-4 italic">SELESAI!</h1>
+        <div class="bg-white text-black p-10 rounded-3xl shadow-2xl">
+            <p class="text-xl font-bold mb-2" id="final-name"></p>
+            <div class="text-6xl font-black text-purple-600 mb-4" id="final-score">0/40</div>
+            <p id="final-message" class="italic text-gray-500 mb-8"></p>
+            <button onclick="location.reload()" class="bg-purple-600 text-white px-10 py-4 rounded-full font-black">MAIN LAGI</button>
+        </div>
+    </div>
+
+    <script>
+        const soalData = [
+            { q: "Nilai dari $(-2)^3$ adalah...", options: ["-8", "8", "-6", "6"], ans: "-8", r: "Eksponen negatif: $(-2) \\times (-2) \\times (-2)$. Negatif dikali negatif jadi positif (4), lalu dikali negatif lagi jadi negatif (-8).", m: "https://media1.giphy.com/media/v1.Y2lkPTZjMDliOTUycGhrcjJqZjZqenNkeWg5bDNhNnhiaWtlbWYzbzQ3cGo4bDMwdHhwMiZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/25uubobWib8F0u5JPL/giphy.gif" },
+            { q: "Nilai $x$ dari persamaan $x^3 = 8$ adalah...", options: ["2", "-2", "4", "2.6"], ans: "2", r: "Akar pangkat tiga dari 8 adalah 2, karena $2 \\times 2 \\times 2 = 8$.", m: "https://media0.giphy.com/media/v1.Y2lkPTZjMDliOTUyMzlycmo5czh0cnNpd3oyd2I3amhuamFza2YwdXI2N3Nnc2JyZXo3bCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/G7ITxcj29IMljNtnpI/giphy.gif" },
+            { q: "Bentuk sederhana dari $5^2 + 3^2 - 4^2$ adalah...", options: ["18", "25", "20", "15"], ans: "18", r: "$25 + 9 - 16 = 34 - 16 = 18$.", m: "https://media1.giphy.com/media/v1.Y2lkPTZjMDliOTUyNGU4N3o2czUwajdpNndhdjYyaWthbzJ0MXduaHcxOGhiMXdzd28yMCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/az2tiCJ49e2ZvTtMME/giphy.gif" },
+            { q: "Sistem linear: $2x - 3y = -2$ dan $2x - 4y = -6$. Nilai $y$ adalah...", options: ["4", "2", "-4", "1"], ans: "4", r: "Eliminasi $x$: $(2x-3y) - (2x-4y) = -2 - (-6) \\rightarrow y = 4$.", m: "https://media2.giphy.com/media/v1.Y2lkPTZjMDliOTUydDA5dWY4MnVhc3V2Z3R6MXhuMWh5bzUyb3VkOGZwczl1azB6MTdrZSZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/pbAmEn7TUbMo26TCvc/giphy.gif" },
+            { q: "10 Pensil + 4 Buku = 32rb, 6 Pensil + 4 Buku = 28rb. Harga 1 Pensil?", options: ["1000", "2000", "500", "1500"], ans: "1000", r: "Selisihnya: 4 pensil = 4rb, maka 1 pensil = 1rb (1000).", m: "https://media4.giphy.com/media/v1.Y2lkPTZjMDliOTUyeXlrcXRqeXE1bGMxdDU0ZHZ6ZWdmdXVsOGd5NWtrenpiNDcwMms1aSZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/k9ObpyMbBLVs6sFesH/giphy.gif" },
+            { q: "Matriks $A = \\begin{pmatrix} 2 & -1 & 3 & 6 \\\\ 4 & 1 & -3 & 5 \\\\ 7 & 2 & 6 & -5 \\end{pmatrix}$. Ordonya adalah...", options: ["3x4", "4x3", "3x3", "12"], ans: "3x4", r: "Matriks ini punya 3 baris (horizontal) dan 4 kolom (vertikal).", m: "https://media4.giphy.com/media/v1.Y2lkPTZjMDliOTUyNnhlc3oxNWRwamk2ZWI0YzRsaDB4MmVxN3dkZm83aTBna2hseGRjMiZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/ndc1cFEwE8WvLlE67h/giphy.gif" },
+            { q: "Matriks $A = \\begin{pmatrix} 1 & 4 & 5 \\\\ 2 & -3 & 1 \\\\ -6 & 5 & -2 \\\\ 8 & -1 & 3 \\end{pmatrix}$. Elemen baris ke-2 kolom ke-1 adalah...", options: ["2", "4", "-3", "-6"], ans: "2", r: "Baris kedua adalah [2, -3, 1]. Kolom pertamanya adalah angka 2.", m: "https://media1.giphy.com/media/v1.Y2lkPTZjMDliOTUyY28zNmZjOXFiZjJ1djF4cXE5cDlnZW1zNHRla2J5b3psM2x4a3pvaSZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/6a1rpnAsT1uIg8VtUZ/giphy.gif" },
+            { q: "Jika $A = \\begin{pmatrix} 3 & -1 \\\\ 4 & 5 \\end{pmatrix}$ dan $B = \\begin{pmatrix} 5 & 7 \\\\ 1 & -2 \\end{pmatrix}$. Maka $A+B$ baris 1 kolom 2?", options: ["6", "8", "5", "12"], ans: "6", r: "$-1 + 7 = 6$. Penjumlahan matriks dilakukan pada posisi yang sama.", m: "https://media4.giphy.com/media/v1.Y2lkPTZjMDliOTUyaXdscmprMm9ocjNtcDhmZHFuZmt4MXpwc2VlOTZqc3JzdzhqMzhkYiZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/jsLf2ALAjO8g7mpmt0/giphy.gif" },
+            { q: "Nilai dari $\\sin 45^\\circ$ adalah...", options: ["1/2 √2", "1/2", "1/2 √3", "1"], ans: "1/2 √2", r: "Sudut istimewa trigonometri: $\\sin 45^\\circ$ adalah $\\frac{1}{2}\\sqrt{2}$.", m: "https://media1.giphy.com/media/v1.Y2lkPTZjMDliOTUya3cydmM0MHYzcWhrbmRxYW90MHVha2VjbXdjdDFpNm9oOHBldjIyaCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/BFEV9GpPq9cAJGDSu1/giphy.gif" },
+            { q: "Barisan 6, 9, 12, 15... Suku pertama ($a$) dan beda ($d$)?", options: ["6 dan 3", "3 dan 6", "6 dan 9", "15 dan 3"], ans: "6 dan 3", r: "Suku pertama ($a$) = 6. Beda ($d$) = $9 - 6 = 3$.", m: "https://media4.giphy.com/media/v1.Y2lkPTZjMDliOTUyZWcwazJjcG5hZGdmejZnZDQzaGdkN241aDFmcXJ6Z211cmduOXM2aiZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/bKL7gEelGJL27IKAWA/giphy.gif" }
+            // Tambahkan soal lain hingga 40 di sini dengan pola yang sama...
+        ];
+
+        // Duplikasi soal untuk mencapai 40 (Simulasi soal latihan)
+        for(let i=11; i<=40; i++) {
+            soalData.push({
+                q: `Soal Latihan #${i}: Jika rata-rata data 4, 5, 6, 7, 7, 8, 9, 10 adalah...`,
+                options: ["7", "7.5", "8", "6"],
+                ans: "7",
+                r: "Jumlah data (56) dibagi banyak data (8) = 7.",
+                m: "https://media4.giphy.com/media/v1.Y2lkPTZjMDliOTUyaW84dnNraTlsdG9yeTNuM3pjd3Y4ZXg5bGtpNTUybGx3NWZzb2Z3cCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/VwNySHxfzhksbDnR0v/giphy.gif"
+            });
+        }
+
+        let currentIdx = 0;
+        let score = 0;
+        let userName = "";
+
+        function startQuiz() {
+            const input = document.getElementById('user-name');
+            if(!input.value.trim()) return;
+            userName = input.value;
+            document.getElementById('auth-screen').classList.add('hidden');
+            document.getElementById('quiz-screen').classList.remove('hidden');
+            document.getElementById('player-name-display').innerText = `Player: ${userName}`;
+            showQuestion();
+        }
+
+        function showQuestion() {
+            const s = soalData[currentIdx];
+            document.getElementById('question-counter').innerText = `Soal ${currentIdx + 1} / ${soalData.length}`;
+            document.getElementById('progress-fill').style.width = `${((currentIdx + 1) / soalData.length) * 100}%`;
+            document.getElementById('question-text').innerHTML = s.q;
+            
+            const grid = document.getElementById('options-grid');
+            grid.innerHTML = '';
+            s.options.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = "option-btn p-5 rounded-2xl font-bold text-lg";
+                btn.innerHTML = opt;
+                btn.onclick = () => handleAnswer(opt);
+                grid.appendChild(btn);
+            });
+
+            renderMathInElement(document.getElementById('question-text'), {
+                delimiters: [{left: "$", right: "$", display: false}]
+            });
+        }
+
+        function handleAnswer(choice) {
+            const s = soalData[currentIdx];
+            const isCorrect = choice === s.ans;
+            if(isCorrect) score++;
+
+            const feedback = document.getElementById('feedback-screen');
+            const status = document.getElementById('feedback-status');
+            const img = document.getElementById('feedback-img');
+            const review = document.getElementById('feedback-review');
+
+            status.innerText = isCorrect ? "BENAR BRAY! ✅" : "SALAH CUK! ❌";
+            status.className = `text-4xl font-black mb-4 italic uppercase ${isCorrect ? 'text-green-400' : 'text-red-500'}`;
+            img.src = s.m;
+            review.innerText = s.r;
+
+            feedback.style.display = 'flex';
+        }
+
+        function nextQuestion() {
+            document.getElementById('feedback-screen').style.display = 'none';
+            currentIdx++;
+            if(currentIdx < soalData.length) {
+                showQuestion();
+            } else {
+                showFinal();
+            }
+        }
+
+        function showFinal() {
+            document.getElementById('quiz-screen').classList.add('hidden');
+            const final = document.getElementById('final-screen');
+            final.classList.remove('hidden');
+            document.getElementById('final-name').innerText = userName;
+            document.getElementById('final-score').innerText = `${score} / ${soalData.length}`;
+            
+            const msg = document.getElementById('final-message');
+            const pct = (score / soalData.length) * 100;
+            if(pct === 100) msg.innerText = "GILA! Kamu sepuh Ngawi sejati. Mas Rusdi sungkem.";
+            else if(pct > 70) msg.innerText = "Mantap, kamu lulus ujian barber dengan nilai memuaskan.";
+            else msg.innerText = "Waduh, mending kamu lari bray sebelum Ambatukam datang.";
+        }
+    </script>
+</body>
+</html>
